@@ -26,7 +26,9 @@ non-exhaustive set of the phenomena I was able to photograph.
 |---|---|---|
 | ![sand pattern B](assets/sand_photos/B_04.jpg) | ![sand pattern C](assets/sand_photos/C_03.jpg) | ![sand pattern C](assets/sand_photos/C_04.jpg) |
 
-The Swift-Hohenberg model turned out to reproduce a strikingly similar
+Swift-Hohenberg is one exploratory direction toward reproducing these
+patterns — not the most sophisticated method, and not a one-for-one
+match, but an early step that already produces a strikingly similar
 texture:
 
 ![Swift-Hohenberg generated pattern field](assets/figures/pattern_field.png)
