@@ -2,19 +2,21 @@
 import numpy as np
 
 
-def _ridge_shape(phi, a2=0.22, a3=0.10):
+def _ridge_shape(phi: np.ndarray, a2: float = 0.22, a3: float = 0.10) -> np.ndarray:
     return np.sin(phi) + a2 * np.sin(2.0 * phi) + a3 * np.sin(3.0 * phi)
 
 
-def solve_swift_hohenberg(N=256, L=40.0, steps=2000, dt=0.02,
-                           wavelength=6.0, r=0.35, gamma=1.0,
-                           seed=0, guard_clip=5.0,
-                           ridge=True, a2=0.22, a3=0.10, gain=0.3):
+def solve_swift_hohenberg(N: int = 256, L: float = 40.0, steps: int = 2000, dt: float = 0.02,
+                           wavelength: float = 6.0, r: float = 0.35, gamma: float = 1.0,
+                           seed: int = 0, guard_clip: float = 5.0,
+                           ridge: bool = True, a2: float = 0.22, a3: float = 0.10,
+                           gain: float = 0.3) -> tuple[np.ndarray, dict]:
     """
     Swift-Hohenberg (spectral, semi-implicit Euler):
-        u_t = r*u - (k0² + ∇²)²u - gamma*u³
+        u_t = r*u - (k0^2 + laplacian)^2 u - gamma*u^3
 
-    Returns an NxN numpy array.
+    Returns (u, info) where u is an NxN numpy array and info is
+    {"model", "status", ...params used}.
     All parameters have defaults matching the original Hops component.
     """
     N          = int(N)
@@ -53,4 +55,15 @@ def solve_swift_hohenberg(N=256, L=40.0, steps=2000, dt=0.02,
     if ridge:
         u = _ridge_shape(u, a2=a2, a3=a3)
 
-    return u * gain
+    u = u * gain
+
+    info = {
+        "model": "swift_hohenberg",
+        "status": "OK",
+        "N": N, "L": L, "steps": steps, "dt": dt,
+        "wavelength": wavelength, "r": r, "gamma": gamma, "seed": seed,
+        "guard_clip": guard_clip, "ridge": bool(ridge),
+        "a2": a2, "a3": a3, "gain": gain,
+        "min": float(np.min(u)), "max": float(np.max(u)),
+    }
+    return u, info

@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def _phi1(z):
+def _phi1(z: np.ndarray) -> np.ndarray:
     out = np.empty_like(z, dtype=np.complex128)
     small = np.abs(z) < 1e-8
     out[small] = 1.0 + z[small] / 2.0 + (z[small] ** 2) / 6.0
@@ -10,7 +10,7 @@ def _phi1(z):
     return out
 
 
-def _phi2(z):
+def _phi2(z: np.ndarray) -> np.ndarray:
     out = np.empty_like(z, dtype=np.complex128)
     small = np.abs(z) < 1e-6
     out[small] = 0.5 + z[small] / 6.0 + (z[small] ** 2) / 24.0
@@ -18,7 +18,7 @@ def _phi2(z):
     return out
 
 
-def _phi3(z):
+def _phi3(z: np.ndarray) -> np.ndarray:
     out = np.empty_like(z, dtype=np.complex128)
     small = np.abs(z) < 1e-4
     out[small] = (1.0 / 6.0) + z[small] / 24.0 + (z[small] ** 2) / 120.0
@@ -26,14 +26,16 @@ def _phi3(z):
     return out
 
 
-def solve_kuramoto_sivashinsky(N=256, L=200.0, dt=0.15, steps=1500,
-                                seed=0, init_amp=0.1, dealias=True):
+def solve_kuramoto_sivashinsky(N: int = 256, L: float = 200.0, dt: float = 0.15, steps: int = 1500,
+                                seed: int = 0, init_amp: float = 0.1,
+                                dealias: bool = True) -> tuple[np.ndarray, dict]:
     """
     Kuramoto-Sivashinsky poster equation (ETDRK4, phi-functions):
-        u_t + ∇²u + ∇⁴u + 1/2|∇u|² = 0
+        u_t + laplacian(u) + laplacian^2(u) + 1/2|grad(u)|^2 = 0
 
-    Returns (u, status) where u is an NxN numpy array and
-    status is "OK" or a blowup reason string.
+    Returns (u, info) where u is an NxN numpy array and info is
+    {"model", "status", ...params used}. status is "OK" or a blowup
+    reason string.
     All parameters have defaults matching the original Hops component.
     """
     N = int(N)
@@ -60,10 +62,10 @@ def solve_kuramoto_sivashinsky(N=256, L=200.0, dt=0.15, steps=1500,
         kx_ind = np.fft.fftfreq(N) * N
         ky_ind = np.fft.fftfreq(N) * N
         KXi, KYi = np.meshgrid(kx_ind, ky_ind, indexing="xy")
-        cutoff = N / 3.0
+        cutoff = N / 3.0  # standard 2/3 dealiasing rule for spectral methods
         mask = ((np.abs(KXi) <= cutoff) & (np.abs(KYi) <= cutoff)).astype(float)
 
-    def Nhat(u_hat):
+    def Nhat(u_hat: np.ndarray) -> np.ndarray:
         ux = np.fft.ifft2(1j * KX * u_hat).real
         uy = np.fft.ifft2(1j * KY * u_hat).real
         n_hat = np.fft.fft2(-0.5 * (ux * ux + uy * uy))
@@ -82,6 +84,12 @@ def solve_kuramoto_sivashinsky(N=256, L=200.0, dt=0.15, steps=1500,
     dt2phi2z = 2.0 * dt * _phi2(z)
     dtphi3z  = dt * _phi3(z)
 
+    info_base = {
+        "model": "kuramoto_sivashinsky",
+        "N": N, "L": L, "dt": dt, "steps": steps,
+        "seed": int(seed), "init_amp": float(init_amp), "dealias": bool(dealias),
+    }
+
     for i in range(steps):
         Nu = Nhat(u_hat)
 
@@ -99,10 +107,10 @@ def solve_kuramoto_sivashinsky(N=256, L=200.0, dt=0.15, steps=1500,
 
         if (i % 25) == 0:
             if not np.isfinite(u_hat).all():
-                return np.zeros((N, N), dtype=float), f"BLOWUP: non-finite at step {i}"
+                return np.zeros((N, N), dtype=float), {**info_base, "status": f"BLOWUP: non-finite at step {i}"}
 
     u = np.fft.ifft2(u_hat).real
     if not np.isfinite(u).all():
-        return np.zeros((N, N), dtype=float), "BLOWUP: non-finite in ifft"
+        return np.zeros((N, N), dtype=float), {**info_base, "status": "BLOWUP: non-finite in ifft"}
 
-    return u, "OK"
+    return u, {**info_base, "status": "OK"}

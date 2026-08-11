@@ -1,7 +1,4 @@
-# hops_server/app.py
-import sys
-import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# grasshopper_prototyping/app.py
 from flask import Flask
 import ghhops_server as hs
 
@@ -13,7 +10,7 @@ from components.geom_mesh             import register_heightfield_mesh
 from components.sand_analysis         import register_sand_analysis
 
 
-def create_app():
+def create_app() -> Flask:
     app  = Flask(__name__)
     hops = hs.Hops(app)
 

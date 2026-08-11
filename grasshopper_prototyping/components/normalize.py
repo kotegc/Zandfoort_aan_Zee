@@ -1,11 +1,11 @@
-# hops_server/components/normalize.py
+# grasshopper_prototyping/components/normalize.py
 import json
 import numpy as np
 import ghhops_server as hs
 from utils.normalize import normalize_field
 
 
-def register_field_normalize(hops: hs.Hops):
+def register_field_normalize(hops: hs.Hops) -> None:
     @hops.component(
         "/field_normalize",
         name="FieldNormalize",
@@ -23,7 +23,7 @@ def register_field_normalize(hops: hs.Hops):
             hs.HopsString("stats", "stats", "Stats JSON"),
         ],
     )
-    def field_normalize(F, hmin, hmax, p_lo, p_hi, clamp):
+    def field_normalize(F: list, hmin: float, hmax: float, p_lo: float, p_hi: float, clamp: bool):
         try:
             F_arr = np.asarray(list(F), dtype=float)
         except Exception as e:

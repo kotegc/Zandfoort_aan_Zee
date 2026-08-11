@@ -1,7 +1,7 @@
-# scripts\run_server.ps1
+# grasshopper_prototyping\run_server.ps1
 $ErrorActionPreference = "Stop"
 
-$root = Split-Path -Parent $PSScriptRoot          # ...\sand_server
+$root = Split-Path -Parent $PSScriptRoot          # repo root
 $venv = Join-Path $root "venv\Scripts\Activate.ps1"
 $app  = Join-Path $root "app.py"
 

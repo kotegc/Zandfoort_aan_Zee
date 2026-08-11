@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def lap9(field, bc_mode):
+def lap9(field: np.ndarray, bc_mode: int) -> np.ndarray:
     if bc_mode == 0:  # wrap
         c = field
         n  = np.roll(c, -1, 0)
@@ -32,8 +32,7 @@ def lap9(field, bc_mode):
     )
 
 
-def seed_fields(N, seed):
-    rng = np.random.default_rng(seed)
+def seed_fields(N: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
     U = np.ones((N, N))
     V = np.zeros((N, N))
     mask = rng.random((N, N)) < 0.05
@@ -42,18 +41,21 @@ def seed_fields(N, seed):
     return U, V
 
 
-def solve_gray_scott(N=256, steps=6000, dt=0.5,
-                     Du=1.0, Dv=0.5, F=0.0367, K=0.0649,
-                     seed=5, noise=0.05, bc_mode=0, clamp=False):
+def solve_gray_scott(N: int = 256, steps: int = 6000, dt: float = 0.5,
+                      Du: float = 1.0, Dv: float = 0.5, F: float = 0.0367, K: float = 0.0649,
+                      seed: int = 5, noise: float = 0.05, bc_mode: int = 0,
+                      clamp: bool = False) -> tuple[np.ndarray, dict]:
     """
-    Returns the V field as an NxN numpy array.
+    Returns (V, info) where V is the V field as an NxN numpy array and
+    info is {"model", "status", ...params used}.
     All parameters have defaults matching the original Hops component.
     """
     N = int(N)
-    U, V = seed_fields(N, seed)
+    rng = np.random.default_rng(seed)
+    U, V = seed_fields(N, rng)
 
     if noise > 0:
-        eps = noise * (np.random.random((N, N)) - 0.5)
+        eps = noise * (rng.random((N, N)) - 0.5)
         V += eps
         U -= eps
 
@@ -67,4 +69,12 @@ def solve_gray_scott(N=256, steps=6000, dt=0.5,
             U = np.clip(U, 0, 1)
             V = np.clip(V, 0, 1)
 
-    return V
+    info = {
+        "model": "gray_scott",
+        "status": "OK",
+        "N": N, "steps": int(steps), "dt": float(dt),
+        "Du": float(Du), "Dv": float(Dv), "F": float(F), "K": float(K),
+        "seed": int(seed), "noise": float(noise), "bc_mode": int(bc_mode),
+        "clamp": bool(clamp),
+    }
+    return V, info

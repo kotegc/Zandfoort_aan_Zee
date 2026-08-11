@@ -1,11 +1,10 @@
-# hops_server/components/kuramoto_sivashinsky.py
-import json
-import numpy as np
+# grasshopper_prototyping/components/kuramoto_sivashinsky.py
 import ghhops_server as hs
+
 from solvers.kuramoto_sivashinsky.solver import solve_kuramoto_sivashinsky
 
 
-def register_kuramoto(hops: hs.Hops):
+def register_kuramoto(hops: hs.Hops) -> None:
     @hops.component(
         "/kuramoto",
         name="Kuramoto–Sivashinsky (Poster Eq.)",
@@ -25,9 +24,10 @@ def register_kuramoto(hops: hs.Hops):
             hs.HopsString( "Status", "S",  "OK or blowup reason."),
         ],
     )
-    def kuramoto_component(N, L, dt, Steps, Seed, InitAmp, Dealias):
-        u, status = solve_kuramoto_sivashinsky(
+    def kuramoto_component(N: int, L: float, dt: float, Steps: int, Seed: int,
+                            InitAmp: float, Dealias: bool):
+        u, info = solve_kuramoto_sivashinsky(
             N=int(N), L=float(L), dt=float(dt), steps=int(Steps),
             seed=int(Seed), init_amp=float(InitAmp), dealias=bool(Dealias)
         )
-        return u.flatten().tolist(), int(N), status
+        return u.flatten().tolist(), int(N), info["status"]

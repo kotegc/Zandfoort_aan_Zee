@@ -1,13 +1,16 @@
-# hops_server/components/swift_hohenberg.py
+# grasshopper_prototyping/components/swift_hohenberg.py
 import json
-import numpy as np
+import threading
+
 import ghhops_server as hs
+
 from solvers.swift_hohenberg.solver import solve_swift_hohenberg
 
-_LAST = {"F": None, "info": None}
+_LAST_LOCK = threading.Lock()
+_LAST: dict = {"F": None, "info": None}
 
 
-def register_swift_hohenberg(hops: hs.Hops):
+def register_swift_hohenberg(hops: hs.Hops) -> None:
     @hops.component(
         "/swift_hohenberg",
         name="SwiftHohenberg",
@@ -33,14 +36,16 @@ def register_swift_hohenberg(hops: hs.Hops):
             hs.HopsString("info", "info", "Info JSON string"),
         ],
     )
-    def swift_hohenberg(run, N, L, steps, dt, wavelength, r, gamma,
-                        seed, guard_clip, ridge, a2, a3, gain):
+    def swift_hohenberg(run: bool, N: int, L: float, steps: int, dt: float, wavelength: float,
+                         r: float, gamma: float, seed: int, guard_clip: float,
+                         ridge: bool, a2: float, a3: float, gain: float):
         if not run:
-            if _LAST["F"] is None:
-                return [], json.dumps({"note": "run is False and no cached result yet"})
-            return _LAST["F"], _LAST["info"]
+            with _LAST_LOCK:
+                if _LAST["F"] is None:
+                    return [], json.dumps({"note": "run is False and no cached result yet"})
+                return _LAST["F"], _LAST["info"]
 
-        u = solve_swift_hohenberg(
+        u, solver_info = solve_swift_hohenberg(
             N=int(N), L=float(L), steps=int(steps), dt=float(dt),
             wavelength=float(wavelength), r=float(r), gamma=float(gamma),
             seed=int(seed), guard_clip=float(guard_clip),
@@ -48,19 +53,10 @@ def register_swift_hohenberg(hops: hs.Hops):
         )
 
         F    = u.ravel(order="C").tolist()
-        info = json.dumps({
-            "model":      "swift_hohenberg",
-            "ran":        True,
-            "N":          int(N),
-            "L":          float(L),
-            "wavelength": float(wavelength),
-            "r":          float(r),
-            "gamma":      float(gamma),
-            "seed":       int(seed),
-            "min":        float(np.min(u)),
-            "max":        float(np.max(u)),
-        })
+        info = json.dumps({"ran": True, **solver_info})
 
-        _LAST["F"]    = F
-        _LAST["info"] = info
+        with _LAST_LOCK:
+            _LAST["F"]    = F
+            _LAST["info"] = info
+
         return F, info

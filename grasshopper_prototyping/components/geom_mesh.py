@@ -1,9 +1,11 @@
-# components/geom_mesh.py
+# grasshopper_prototyping/components/geom_mesh.py
 import json
+
 import rhino3dm as r3d
 import ghhops_server as hs
 
-def register_heightfield_mesh(hops: hs.Hops):
+
+def register_heightfield_mesh(hops: hs.Hops) -> None:
     @hops.component(
         "/heightfield_mesh",
         name="HeightfieldMesh",
@@ -19,10 +21,10 @@ def register_heightfield_mesh(hops: hs.Hops):
             hs.HopsString("info", "info", "Info JSON"),
         ],
     )
-    def heightfield_mesh(H, N, tile_mm, center):
+    def heightfield_mesh(H: list, N: int, tile_mm: float, center: bool):
         try:
             H_list = [float(x) for x in list(H)]
-        except:
+        except (TypeError, ValueError):
             return None, json.dumps({"ok": False, "reason": "H not iterable", "H_type": str(type(H))})
 
         N = int(N)

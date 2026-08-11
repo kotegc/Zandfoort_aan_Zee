@@ -1,11 +1,12 @@
-# hops_server/components/gray_scott.py
+# grasshopper_prototyping/components/gray_scott.py
 import json
-import numpy as np
+
 import ghhops_server as hs
+
 from solvers.gray_scott.solver import solve_gray_scott
 
 
-def register_gray_scott(hops: hs.Hops):
+def register_gray_scott(hops: hs.Hops) -> None:
     @hops.component(
         "/gray_scott",
         name="GrayScott",
@@ -29,23 +30,18 @@ def register_gray_scott(hops: hs.Hops):
             hs.HopsString("info", "info", "Info JSON"),
         ],
     )
-    def gray_scott(run, N, steps, dt, Du, Dv, F, K, seed, noise, bc, clamp):
+    def gray_scott(run: bool, N: int, steps: int, dt: float, Du: float, Dv: float,
+                   F: float, K: float, seed: int, noise: float, bc: int, clamp: bool):
         if not run:
             return [], json.dumps({"ran": False})
 
-        field = solve_gray_scott(
+        field, solver_info = solve_gray_scott(
             N=int(N), steps=int(steps), dt=float(dt),
             Du=float(Du), Dv=float(Dv), F=float(F), K=float(K),
             seed=int(seed), noise=float(noise),
             bc_mode=int(bc), clamp=bool(clamp)
         )
 
-        info = {
-            "model": "gray_scott_9pt",
-            "ran":   True,
-            "min":   float(np.min(field)),
-            "max":   float(np.max(field)),
-            "mean":  float(np.mean(field)),
-        }
+        info = json.dumps({"ran": True, **solver_info})
 
-        return field.reshape(-1).tolist(), json.dumps(info)
+        return field.reshape(-1).tolist(), info

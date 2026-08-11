@@ -105,7 +105,7 @@ def _defect_density(meas: np.ndarray):
     return float(endpoints*scale), float(branchpts*scale)
 
 
-def register_sand_analysis(hops: hs.Hops):
+def register_sand_analysis(hops: hs.Hops) -> None:
 
     @hops.component(
         "/sand_analysis",

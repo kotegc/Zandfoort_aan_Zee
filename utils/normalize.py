@@ -1,8 +1,12 @@
 # utils/normalize.py
+from typing import Any
+
 import numpy as np
 
 
-def normalize_field(F, hmin=-3.0, hmax=3.0, p_lo=5.0, p_hi=95.0, clamp=True):
+def normalize_field(F: Any, hmin: float = -3.0, hmax: float = 3.0,
+                     p_lo: float = 5.0, p_hi: float = 95.0,
+                     clamp: bool = True) -> np.ndarray:
     """
     Percentile normalize a field to [hmin, hmax].
 
