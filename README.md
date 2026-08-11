@@ -70,7 +70,7 @@ python grasshopper_prototyping/app.py
 ```
 Then in Grasshopper, add a Hops component pointed at e.g.
 `http://localhost:5000/gray_scott` — or open
-[`grasshopper_prototyping/examples/swift_hohenberg_demo.gh`](grasshopper_prototyping/examples/swift_hohenberg_demo.gh)
+[`grasshopper_prototyping/examples/061026_ZAN_Sketch_Models_01.gh`](grasshopper_prototyping/examples/061026_ZAN_Sketch_Models_01.gh)
 once the server is running for a ready-made starting point.
 
 ## License
