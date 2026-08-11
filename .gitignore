@@ -1,0 +1,19 @@
+# Python environments and caches
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Generated toolpath output (regenerated, not source)
+*.gcode
+
+# Windows junk
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# VS Code
+.vscode/
+
+# Mac
+.DS_Store
