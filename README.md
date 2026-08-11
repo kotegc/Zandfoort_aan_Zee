@@ -1,17 +1,35 @@
 # Zandvoort aan Zee
+### A Study on Spatial Computing of Naturally Occurring Geometry
 
-A computational-design project that started from a walk on the beach at
-Zandvoort aan Zee, where the patterns cut into the shallow sandbars by
-the tide were striking enough to want to model — not to simulate them
-physically, but to understand and riff on them aesthetically.
+This self-directed study examines the underlying geometric structure of
+naturally occurring surfaces, and demonstrates several computational
+methods for modeling them. The project began as an exercise in
+understanding how geometric data is represented from mathematical
+expressions, and how those expressions can be modeled, manipulated, and
+visualized. No novel algorithms are proposed. Rather, the work's intent is
+to document an incremental learning process. The resulting workflow offers
+a transparent reference for others intent on translating mathematical
+concepts into physical outcomes.
 
-The approach: explore reaction-diffusion and pattern-formation models
-that produce similar structure — Swift-Hohenberg, Gray-Scott,
-Kuramoto-Sivashinsky, with more to come — and keep them grounded
-against reference photography of the real sand patterns rather than
-let them drift into pure abstraction. The end goal is a physical
-artifact: architectural tiles, generated from these patterns and
-printed on a large-format ceramic FDM printer.
+In summer of 2025, I had the privilege of visiting Haarlem, in the
+Netherlands, for the Amsterdam 2025 edition of CDFAM Computational Design
+Symposium. On my day off, I traveled to Zandvoort aan Zee for a beach day,
+and something captured my attention: intricate, loosely repeating patterns
+carved into the sand bar by wave currents. As a designer, I could not help
+but marvel at the aesthetic harmony of what I saw. As an engineer, I had
+to ponder what logic underpinned it. I noticed that the patterns could be
+grouped together with similar traits, and that the wave currents produced
+several uniquely discernible pattern types. Pictured below is a
+non-exhaustive set of the phenomena I was able to photograph.
+
+| ![sand pattern A](assets/sand_photos/A_06.jpg) | ![sand pattern A](assets/sand_photos/A_07.jpg) | ![sand pattern B](assets/sand_photos/B_02.jpg) |
+|---|---|---|
+| ![sand pattern B](assets/sand_photos/B_04.jpg) | ![sand pattern C](assets/sand_photos/C_03.jpg) | ![sand pattern C](assets/sand_photos/C_04.jpg) |
+
+The Swift-Hohenberg model turned out to reproduce a strikingly similar
+texture:
+
+![Swift-Hohenberg generated pattern field](assets/figures/pattern_field.png)
 
 **Status**: pattern generation and G-code export both work end to end.
 Most active development is happening in
@@ -29,6 +47,8 @@ tying pattern generation through to fabrication output.
 - **`notebooks/`** — `G-Code_Generator.ipynb`, the current active
   workspace: generate a pattern, turn it into a surface, export a
   3D-printer toolpath.
+
+  ![Toolpath preview, colored by layer](assets/figures/toolpath_preview.png)
 - **`utils/`** — shared helpers (field normalization, etc.) used across
   solvers and the notebook.
 - **`grasshopper_prototyping/`** *(optional)* — a
