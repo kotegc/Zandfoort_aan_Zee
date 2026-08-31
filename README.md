@@ -51,8 +51,9 @@ tying pattern generation through to fabrication output.
   3D-printer toolpath.
 
   ![Toolpath preview, colored by layer](assets/figures/toolpath_preview.png)
-- **`utils/`** — shared helpers (field normalization, etc.) used across
-  solvers and the notebook.
+- **`utils/`** — shared helpers (field normalization, etc.) used by the
+  notebook and the Grasshopper layer. The solvers deliberately don't depend
+  on it, so they stay standalone.
 - **`grasshopper_prototyping/`** *(optional)* — a
   [Hops](https://developer.rhino3d.com/guides/grasshopper/hops-component/)
   server exposing the same models directly inside Grasshopper, for
@@ -86,14 +87,25 @@ Open `notebooks/G-Code_Generator.ipynb` — that's the main entry point.
 
 ## Grasshopper prototyping (optional)
 
+The chain here is: a Grasshopper sketch calls a [Hops](https://developer.rhino3d.com/guides/grasshopper/hops-component/)
+server, and that server exposes the `solvers/` maths as components. **The
+server has to be running first** — Grasshopper talks to it over HTTP, so
+nothing works until it's up.
+
 ```
 pip install -e ".[grasshopper]"
 python grasshopper_prototyping/app.py
 ```
-Then in Grasshopper, add a Hops component pointed at e.g.
+
+On Windows, [`grasshopper_prototyping/run_server.ps1`](grasshopper_prototyping/run_server.ps1)
+does the same thing but activates `venv/` first and restarts the server if it
+crashes — convenient when iterating on a component while Grasshopper stays
+open.
+
+With the server up, add a Hops component in Grasshopper pointed at e.g.
 `http://localhost:5000/gray_scott` — or open
 [`grasshopper_prototyping/examples/061026_ZAN_Sketch_Models_01.gh`](grasshopper_prototyping/examples/061026_ZAN_Sketch_Models_01.gh)
-once the server is running for a ready-made starting point.
+for a ready-made starting point.
 
 ## License
 

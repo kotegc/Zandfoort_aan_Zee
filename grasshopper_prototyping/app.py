@@ -2,12 +2,15 @@
 from flask import Flask
 import ghhops_server as hs
 
-from components.swift_hohenberg       import register_swift_hohenberg
-from components.kuramoto_sivashinsky  import register_kuramoto
-from components.gray_scott            import register_gray_scott
-from components.normalize             import register_field_normalize
-from components.geom_mesh             import register_heightfield_mesh
-from components.sand_analysis         import register_sand_analysis
+# Absolute package imports (not bare `components.*`), so this works both as
+# `python grasshopper_prototyping/app.py` and `python -m grasshopper_prototyping.app`.
+# Requires the editable install from the README: pip install -e ".[grasshopper]"
+from grasshopper_prototyping.components.swift_hohenberg       import register_swift_hohenberg
+from grasshopper_prototyping.components.kuramoto_sivashinsky  import register_kuramoto
+from grasshopper_prototyping.components.gray_scott            import register_gray_scott
+from grasshopper_prototyping.components.normalize             import register_field_normalize
+from grasshopper_prototyping.components.geom_mesh             import register_heightfield_mesh
+from grasshopper_prototyping.components.sand_analysis         import register_sand_analysis
 
 
 def create_app() -> Flask:
