@@ -1,0 +1,55 @@
+# Zandvoort aan Zee - fabrication recipe.
+#
+# This file is the interface. Change a value here and re-run `zan generate`;
+# nothing is configurable from the command line, so a G-code file and its
+# .config.json sidecar always correspond to a preset you can open and read.
+#
+# The model: there is ONE infinite Swift-Hohenberg pattern. Three independent
+# things act on it - how big a ripple is ([pattern] scale_mm), how deep the
+# relief goes ([depth]), and which window is cut out ([section]). Changing any
+# one of them leaves the other two alone.
+#
+# Copy this file to make a variant: `zan generate myvariant` reads
+# presets/myvariant.toml.
+
+[pattern]                      # the infinite field
+model            = "swift_hohenberg"
+scale_mm         = 30.0        # physical size of one ripple
+unique_extent_mm = 200.0       # how much pattern before it repeats
+solver_n         = 256         # solver grid: quality vs speed (~10s at 256)
+steps            = 2000
+seed             = 0
+
+# Forwarded to the chosen solver. `zan models` lists what each one accepts and
+# what its own defaults are.
+[pattern.params]
+r     = 0.35
+gain  = 0.3
+ridge = true
+
+[section]                      # the window cut out of that field
+width_mm    = 200.0
+height_mm   = 200.0
+offset_x_mm = 0.0              # slide the window to find a nicer crop,
+offset_y_mm = 0.0              # without re-solving or changing the seed
+resolution  = 666              # samples across the width (~0.3mm spacing)
+
+[depth]                        # field value -> millimetres of relief
+amplitude_mm = 3.0             # peak-to-centre
+
+[wall]                         # the printed object beyond the patterned face
+depth_mm          = 20.0
+y_front_center_mm = 20.0
+fillet_length_mm  = 3.0
+
+[printer]
+layer_height      = 0.3
+nozzle_width      = 0.8
+filament_diameter = 1.75
+hotend_temp       = 245
+bed_temp          = 85
+print_speed       = 1800
+first_layer_speed = 900
+travel_speed      = 18000
+retract_length    = 0.8
+retract_speed     = 1500

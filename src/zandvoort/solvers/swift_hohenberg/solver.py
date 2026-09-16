@@ -1,4 +1,4 @@
-# solvers/swift_hohenberg/solver.py
+# src/zandvoort/solvers/swift_hohenberg/solver.py
 import numpy as np
 
 

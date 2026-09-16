@@ -4,7 +4,7 @@ import threading
 
 import ghhops_server as hs
 
-from solvers.swift_hohenberg.solver import solve_swift_hohenberg
+from zandvoort.solvers.swift_hohenberg.solver import solve_swift_hohenberg
 
 _LAST_LOCK = threading.Lock()
 _LAST: dict = {"F": None, "info": None}

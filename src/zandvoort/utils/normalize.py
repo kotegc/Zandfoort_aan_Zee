@@ -1,4 +1,4 @@
-# utils/normalize.py
+# src/zandvoort/utils/normalize.py
 from typing import Any
 
 import numpy as np

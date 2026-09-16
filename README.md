@@ -33,79 +33,126 @@ texture:
 
 ![Swift-Hohenberg generated pattern field](assets/figures/pattern_field.png)
 
-**Status**: pattern generation and G-code export both work end to end.
-Most active development is happening in
-[`notebooks/G-Code_Generator.ipynb`](notebooks/G-Code_Generator.ipynb),
-which has grown from a G-code exporter into the main workspace for
-tying pattern generation through to fabrication output.
+From there the field becomes wall geometry and a printable toolpath:
 
-## How it works
+![Toolpath preview, colored by layer](assets/figures/toolpath_preview.png)
 
-- **`solvers/`** — the pattern-formation models themselves
-  (`swift_hohenberg`, `kuramoto_sivashinsky`, `gray_scott`), written as
-  standalone, typed Python so they're reusable outside any particular
-  tool. Each returns `(field, info)`, where `info` carries a `status`
-  field and the parameters actually used.
-- **`notebooks/`** — `G-Code_Generator.ipynb`, the current active
-  workspace: generate a pattern, turn it into a surface, export a
-  3D-printer toolpath.
+## Status
 
-  ![Toolpath preview, colored by layer](assets/figures/toolpath_preview.png)
-- **`utils/`** — shared helpers (field normalization, etc.) used by the
-  notebook and the Grasshopper layer. The solvers deliberately don't depend
-  on it, so they stay standalone.
-- **`grasshopper_prototyping/`** *(optional)* — a
-  [Hops](https://developer.rhino3d.com/guides/grasshopper/hops-component/)
-  server exposing the same models directly inside Grasshopper, for
-  prototyping against CAD geometry. Not the main deliverable — a sketch
-  layer for working with these patterns in Rhino. Includes
-  `components/sand_analysis.py`, which measures dominant ripple
-  wavelength (2D FFT), orientation/anisotropy (structure-tensor
-  analysis), and defect density (skeletonization) from a photo, used to
-  check generated patterns against the real sandbars.
+Working end to end: generate a pattern, build layer geometry, export
+G-code. Three solvers are implemented (`swift_hohenberg`,
+`kuramoto_sivashinsky`, `gray_scott`), though only Swift-Hohenberg has
+been tuned against the real sand patterns.
 
-## Roadmap
-
-- An image classifier trained on the sand-pattern photography, to sort
-  real patterns into subgroups and use that to refine which models (and
-  which parameters) actually match what's on the beach.
-- A lightweight frontend — both a public demo of the project and an
-  internal tool for exploring patterns and settings interactively.
-- Eventually, growing that frontend into a tile-design tool: define a
-  space and a pattern, auto-generate a tile layout, export mesh and
-  G-code ready to print.
-
-## Setup
+This is an ongoing study, not a finished tool. Still ahead: an image
+classifier over the sand photography to work out which models actually
+match what's on the beach; a frontend for exploring parameters
+interactively; and eventually a tile-design tool that lays out a whole
+surface rather than one wall.
 
 ```
+src/zandvoort/           the library — config, patterns, geometry, visualize, export, pipeline, cli
+  solvers/               the three pattern-formation models, standalone
+presets/                 fabrication recipes (TOML)
+notebooks/               workbench — calls the library rather than reimplementing it
+grasshopper_prototyping/ optional Hops server for Rhino
+tests/
+```
+
+## Install
+
+Windows PowerShell, Python 3.11 or newer.
+
+```powershell
+git clone https://github.com/kotegc/Zandvoort_aan_Zee.git
+cd Zandvoort_aan_Zee
 python -m venv venv
 venv\Scripts\activate
-pip install -e ".[notebook]"
-jupyter lab
+pip install -e ".[notebook,dev]"
 ```
-Open `notebooks/G-Code_Generator.ipynb` — that's the main entry point.
 
-## Grasshopper prototyping (optional)
+Check it worked:
 
-The chain here is: a Grasshopper sketch calls a [Hops](https://developer.rhino3d.com/guides/grasshopper/hops-component/)
-server, and that server exposes the `solvers/` maths as components. **The
-server has to be running first** — Grasshopper talks to it over HTTP, so
-nothing works until it's up.
+```powershell
+zan presets
+```
+
+Activating the venv is what puts `zan` on your PATH — start every session with
+`venv\Scripts\activate`.
+
+## Use
+
+```powershell
+zan presets     # list available presets
+zan models      # list solvers and the parameters each accepts
+zan validate    # resolve a config and check it, without solving
+zan generate    # pattern -> layer geometry -> G-code
+zan preview     # solve and draw the toolpath
+zan solve       # just the pattern field, as .npy and .png
+```
+
+```powershell
+zan generate            # -> output\default.gcode, about ten seconds
+zan generate --preview  # plus a toolpath figure
+zan preview --html      # interactive preview in a browser
+```
+
+**Settings are not command-line flags.** Everything that describes a design
+lives in [`presets/default.toml`](presets/default.toml) — change a value there
+and re-run. That keeps one description of a design in one place: a G-code file
+and its `.config.json` sidecar always correspond to a preset you can open and
+read, not to a shell command someone has scrolled past.
+
+Copy the file to make a variant; `zan generate myvariant` reads
+`presets/myvariant.toml`.
+
+### What's in the config
+
+The model is one **infinite** Swift-Hohenberg pattern. Three independent things
+act on it, and changing any one leaves the other two alone:
+
+| group | sets | key values |
+|---|---|---|
+| `[pattern]` | the infinite field | `scale_mm` — how big one ripple is; `unique_extent_mm` — how much pattern before it repeats; `solver_n` — quality vs speed |
+| `[section]` | the window cut out of it | `width_mm`, `height_mm`, `offset_x_mm`/`offset_y_mm` to slide around the pattern, `resolution` |
+| `[depth]` | field value → relief | `amplitude_mm` |
+| `[wall]` | the printed object | `depth_mm`, `fillet_length_mm` |
+| `[printer]` | the machine | `layer_height`, speeds, temperatures |
+
+So `scale_mm = 15` halves the ripple size without touching the wall, and
+changing `width_mm` resizes the wall without touching the ripples. The offsets
+let you hunt for a nicer crop without re-solving or changing the seed.
+
+Each run writes a `.config.json` beside its output recording the resolved
+settings and the parameters the solver actually used, so any file can be traced
+back to what produced it.
+
+**Notebook** — `jupyter lab`, then open
+[`notebooks/G-Code_Generator.ipynb`](notebooks/G-Code_Generator.ipynb). Runs the
+same pipeline a step at a time, and is the place to sketch on top of it.
+
+**Tests** — `pytest`.
+
+## Grasshopper (optional)
+
+A [Hops](https://developer.rhino3d.com/guides/grasshopper/hops-component/)
+server exposing the solvers as Grasshopper components, for prototyping
+against CAD geometry. A separate app that imports the library. Also includes
+`components/sand_analysis.py`, which measures ripple wavelength (2D FFT),
+orientation (structure tensor) and defect density (skeletonization) from a
+photo — used to check generated patterns against the real sandbars.
+
+The server has to be running before Grasshopper can reach it:
 
 ```
 pip install -e ".[grasshopper]"
 python grasshopper_prototyping/app.py
 ```
 
-On Windows, [`grasshopper_prototyping/run_server.ps1`](grasshopper_prototyping/run_server.ps1)
-does the same thing but activates `venv/` first and restarts the server if it
-crashes — convenient when iterating on a component while Grasshopper stays
-open.
-
-With the server up, add a Hops component in Grasshopper pointed at e.g.
-`http://localhost:5000/gray_scott` — or open
-[`grasshopper_prototyping/examples/061026_ZAN_Sketch_Models_01.gh`](grasshopper_prototyping/examples/061026_ZAN_Sketch_Models_01.gh)
-for a ready-made starting point.
+[`run_server.ps1`](grasshopper_prototyping/run_server.ps1) does the same but
+activates `venv/` and restarts on crash. Then point a Hops component at
+`http://localhost:5000/gray_scott`, or open
+[the example file](grasshopper_prototyping/examples/061026_ZAN_Sketch_Models_01.gh).
 
 ## License
 

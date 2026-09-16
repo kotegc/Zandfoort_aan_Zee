@@ -2,7 +2,7 @@
 import json
 import numpy as np
 import ghhops_server as hs
-from utils.normalize import normalize_field
+from zandvoort.utils.normalize import normalize_field
 
 
 def register_field_normalize(hops: hs.Hops) -> None:

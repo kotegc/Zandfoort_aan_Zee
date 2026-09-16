@@ -1,4 +1,4 @@
-# solvers/kuramoto_sivashinsky/solver.py
+# src/zandvoort/solvers/kuramoto_sivashinsky/solver.py
 import numpy as np
 
 

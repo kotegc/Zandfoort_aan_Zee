@@ -3,7 +3,7 @@ import json
 
 import ghhops_server as hs
 
-from solvers.gray_scott.solver import solve_gray_scott
+from zandvoort.solvers.gray_scott.solver import solve_gray_scott
 
 
 def register_gray_scott(hops: hs.Hops) -> None:

@@ -1,4 +1,4 @@
-# solvers/gray_scott/solver.py
+# src/zandvoort/solvers/gray_scott/solver.py
 from typing import Literal
 
 import numpy as np
