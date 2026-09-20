@@ -27,7 +27,7 @@ def test_bare_command_resolves_the_default_preset(monkeypatch, capsys):
     assert run("validate") == 0
     out = capsys.readouterr().out
     assert "swift_hohenberg" in out
-    assert "200.0" in out, "expected default.toml's 200mm section"
+    assert "200.0" in out, "expected default.toml's 200mm tile"
 
 
 def test_a_path_works_as_well_as_a_name(presets_dir, capsys):
@@ -115,7 +115,7 @@ def test_sidecar_records_what_actually_produced_the_file(presets_dir, tmp_path):
 
 def test_the_solver_actually_received_the_derived_domain(presets_dir, tmp_path):
     """
-    scale_mm and unique_extent_mm are meaningless unless L reaches the solver.
+    wavelength_mm and domain_mm are meaningless unless L reaches the solver.
     The sidecar records what the solver reports it used, so this checks the
     value made the whole trip rather than just being computed.
     """
@@ -132,8 +132,8 @@ def test_an_unprintable_config_exits_before_solving(presets_dir, tmp_path, capsy
     # standalone rather than appended to tiny.toml, which already has a [wall].
     bad = presets_dir / "bad.toml"
     bad.write_text(
-        '[pattern]\nmodel = "swift_hohenberg"\nsolver_n = 32\nsteps = 5\n'
-        '[section]\nwidth_mm = 120.0\nheight_mm = 3.0\nresolution = 60\n'
+        '[model]\nname = "swift_hohenberg"\nsolver_n = 32\nsteps = 5\n'
+        '[tile]\nwidth_mm = 120.0\nheight_mm = 3.0\nresolution = 60\n'
         '[wall]\nfillet_length_mm = 12.0\n'
         '[printer]\nlayer_height = 0.3\n',
         encoding="utf-8")
@@ -175,14 +175,14 @@ def test_solve_writes_the_raw_field(presets_dir, tmp_path):
 def test_a_model_without_a_wavelength_warns_but_still_generates(presets_dir, tmp_path, capsys):
     gs = presets_dir / "gs.toml"
     gs.write_text(
-        '[pattern]\nmodel = "gray_scott"\nsolver_n = 32\nsteps = 5\n'
-        '[section]\nwidth_mm = 120.0\nheight_mm = 3.0\nresolution = 60\n'
+        '[model]\nname = "gray_scott"\nsolver_n = 32\nsteps = 5\n'
+        '[tile]\nwidth_mm = 120.0\nheight_mm = 3.0\nresolution = 60\n'
         '[printer]\nlayer_height = 0.3\n',
         encoding="utf-8")
     out = tmp_path / "o"
     assert run("generate", "gs", "--presets-dir", str(presets_dir),
                "--out-dir", str(out), "--quiet") == 0
-    assert "scale_mm is not honoured" in capsys.readouterr().out
+    assert "wavelength_mm is not honoured" in capsys.readouterr().out
     assert (out / "gs.gcode").exists()
 
 

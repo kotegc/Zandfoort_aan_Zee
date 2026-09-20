@@ -30,37 +30,33 @@ def _require(module: str, package: str):
 
 def plot_field(field: np.ndarray, out_path: str | Path | None = None,
                cmap: str = "magma", dpi: int = 150, show: bool = False):
-    """
-    Heatmap of a raw pattern field. Returns the matplotlib Figure.
-
-    `out_path` is explicit rather than inferred — the notebook used to guess at
-    `Path.cwd().parent`, which only worked when it happened to be run from
-    `notebooks/`.
-    """
+    """Heatmap of a raw field. Returns the Figure, or None once written to disk."""
     plt = _require("matplotlib.pyplot", "matplotlib")
 
     fig, ax = plt.subplots()
-    im = ax.imshow(field, cmap=cmap)
+    # origin="lower" so row 0 is drawn at the bottom, where layer 0 is printed.
+    im = ax.imshow(field, cmap=cmap, origin="lower")
     fig.colorbar(im, ax=ax)
 
+    if show:
+        plt.show()
     if out_path is not None:
         out_path = Path(out_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
-    if show:
-        plt.show()
+        if not show:
+            # Saved and nobody is going to display it, so release it rather
+            # than leaving it in matplotlib's global figure registry.
+            plt.close(fig)
+            return None
     return fig
 
 
 def _padded_range(values: Sequence[float], frac: float = 0.25) -> list[float]:
-    """
-    Pad an axis by a fraction of its own span.
-
-    Every axis gets the same *proportional* padding, so the wall's real
-    200x200x20mm proportions render honestly — no cropping and no distortion —
-    whatever the camera angle. Padding by a fixed number of millimetres instead
-    would visibly squash the 20mm depth axis against the 200mm ones.
-    """
+    """Pad an axis by a fraction of its own span."""
+    # Proportional, so the wall's real 200x200x20mm proportions render honestly
+    # at any camera angle. A fixed number of millimetres would visibly squash
+    # the 20mm depth axis against the 200mm ones.
     lo, hi = min(values), max(values)
     pad = (hi - lo) * frac
     return [lo - pad, hi + pad]
@@ -70,15 +66,10 @@ def plot_toolpath(layers: list[Layer], out_path: str | Path | None = None,
                   every: int = 10, width: int = 1400, height: int = 1000,
                   scale: int = 2, show: bool = False,
                   title: str = "Layer loops"):
-    """
-    3D preview of the toolpath, coloured bottom-to-top. Returns the Plotly Figure.
-
-    `every` thins the stack — drawing all 666 loops is unreadable and slow, and
-    every tenth reads as a solid form while staying interactive.
-
-    Writing a raster `out_path` needs kaleido; an `.html` suffix writes an
-    interactive page instead and needs nothing extra.
-    """
+    """3D preview of the toolpath, coloured bottom-to-top. Returns the Figure."""
+    # `every` thins the stack: all 666 loops is unreadable and slow, where every
+    # tenth reads as a solid form and stays interactive. A raster `out_path`
+    # needs kaleido; an `.html` suffix needs nothing extra.
     go = _require("plotly.graph_objects", "plotly")
     from plotly.colors import sample_colorscale
 

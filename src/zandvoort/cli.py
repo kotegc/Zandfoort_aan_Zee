@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import export, patterns, pipeline
+from . import export, models, pipeline
 from .config import describe, load_job
 
 DEFAULT_PRESETS_DIR = Path("presets")
@@ -65,12 +65,9 @@ def _job_from_args(args: argparse.Namespace):
 
 
 def _missing_preset_message(path: Path, presets_dir: Path) -> str:
-    """
-    Explain a missing preset in terms of what is actually wrong.
-
-    The two causes need opposite advice, and telling someone to "run from the
-    repo root" while they are standing in it is worse than saying nothing.
-    """
+    """Explain a missing preset in terms of what is actually wrong."""
+    # The two causes need opposite advice, and telling someone to "run from the
+    # repo root" while they are standing in it is worse than saying nothing.
     where = presets_dir.resolve()
     if presets_dir.is_dir():
         available = sorted(p.stem for p in presets_dir.glob("*.toml"))
@@ -150,7 +147,7 @@ def cmd_preview(args: argparse.Namespace) -> int:
     out = args.out_dir / f"{name}_preview{'.html' if args.html else '.png'}"
     visualize.plot_toolpath(
         layers, out_path=out, every=args.every,
-        title=f"{job.pattern.model} layer loops (every {args.every}th)",
+        title=f"{job.model.name} layer loops (every {args.every}th)",
     )
     on_progress(f"wrote {out}")
     return 0
@@ -183,22 +180,18 @@ def cmd_presets(args: argparse.Namespace) -> int:
             print(f"{path.stem:<12} INVALID: {exc}")
             continue
         print(
-            f"{path.stem:<12} {job.pattern.model:<22} "
-            f"{job.section.width_mm:g}x{job.section.height_mm:g}mm section  "
-            f"{job.pattern.scale_mm:g}mm ripples  {job.n_layers} layers"
+            f"{path.stem:<12} {job.model.name:<22} "
+            f"{job.tile.width_mm:g}x{job.tile.height_mm:g}mm tile  "
+            f"{job.model.wavelength_mm:g}mm wavelength  {job.n_layers} layers"
         )
     return 0
 
 
 def cmd_models(args: argparse.Namespace) -> int:
-    for name in sorted(patterns.SOLVERS):
-        accepted = patterns.accepted_params(name)
-        scaled = "L" in accepted and "wavelength" in accepted
-        note = "" if scaled else "   (scale_mm not applicable)"
+    for name in sorted(models.MODELS):
+        note = "" if models.has_wavelength(name) else "   (wavelength_mm not applicable)"
         print(f"{name}{note}")
-        for key, value in patterns.defaults(name).items():
-            if key in patterns.RESERVED:
-                continue
+        for key, value in models.defaults(name).items():
             print(f"    {key:<14} {value}")
     return 0
 

@@ -5,7 +5,8 @@ Zandvoort aan Zee - pattern-formation models exported as printable geometry.
 The pipeline, in order:
 
     config   -> what to make            (JobConfig, TOML presets)
-    patterns -> pattern field           (wraps zandvoort.solvers)
+    models   -> the field               (wraps zandvoort.solvers)
+    field    -> depth map, cut a tile   (sample_window)
     geometry -> printable layer loops   (Layer)
     export   -> a file on disk          (G-code)
 
@@ -18,8 +19,9 @@ __version__ = "0.2.0"
 __all__ = [
     "config",
     "export",
+    "field",
     "geometry",
-    "patterns",
+    "models",
     "pipeline",
     "solvers",
     "utils",

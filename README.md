@@ -51,7 +51,7 @@ interactively; and eventually a tile-design tool that lays out a whole
 surface rather than one wall.
 
 ```
-src/zandvoort/           the library — config, patterns, geometry, visualize, export, pipeline, cli
+src/zandvoort/           the library — config, models, field, geometry, visualize, export, pipeline, cli
   solvers/               the three pattern-formation models, standalone
 presets/                 fabrication recipes (TOML)
 notebooks/               workbench — calls the library rather than reimplementing it
@@ -108,20 +108,39 @@ Copy the file to make a variant; `zan generate myvariant` reads
 
 ### What's in the config
 
-The model is one **infinite** Swift-Hohenberg pattern. Three independent things
-act on it, and changing any one leaves the other two alone:
+A model is solved on a **periodic domain**, so its output is not an image with
+edges — it is one period of a field that repeats every `domain_mm` in both
+directions. A **tile** is a window cut out of that field. Wavelength, relief
+depth and the tile are independent, and changing any one leaves the others
+alone:
 
 | group | sets | key values |
 |---|---|---|
-| `[pattern]` | the infinite field | `scale_mm` — how big one ripple is; `unique_extent_mm` — how much pattern before it repeats; `solver_n` — quality vs speed |
-| `[section]` | the window cut out of it | `width_mm`, `height_mm`, `offset_x_mm`/`offset_y_mm` to slide around the pattern, `resolution` |
-| `[depth]` | field value → relief | `amplitude_mm` |
+| `[model]` | the infinite field | `name`; `domain_mm` — how far before it repeats; `wavelength_mm` — how big one ripple is; `solver_n` — quality vs speed |
+| `[tile]` | the piece cut out of it | `width_mm`, `height_mm`, `offset_x_mm`/`offset_y_mm` to slide around the field, `resolution` |
+| `[depth]` | the field's range → relief | `relief_mm` |
 | `[wall]` | the printed object | `depth_mm`, `fillet_length_mm` |
-| `[printer]` | the machine | `layer_height`, speeds, temperatures |
+| `[printer]` | the machine | `layer_height`, flow, speeds, temperatures |
 
-So `scale_mm = 15` halves the ripple size without touching the wall, and
+So `wavelength_mm = 15` halves the ripple size without touching the wall, and
 changing `width_mm` resizes the wall without touching the ripples. The offsets
 let you hunt for a nicer crop without re-solving or changing the seed.
+
+**A tile may not be larger than the domain.** The field is periodic, so a larger
+window would wrap and print the same pattern twice; `zan validate` rejects it
+and tells you what to raise `domain_mm` to. Conversely, a domain much larger
+than the tile is how you get several tiles whose pattern runs continuously:
+same field, adjacent offsets.
+
+Relief is a straight range map, not a curve fit: whatever range the model
+produces — Swift-Hohenberg's `[-1.04, 1.03]`, Gray-Scott's `[0, 0.40]` — is
+mapped onto `[-relief_mm, +relief_mm]`. Nothing is clipped, so the front face
+reaches exactly that far either side of `y_front_center_mm`.
+
+`wavelength_mm` only reaches models that take a `wavelength` — currently just
+`swift_hohenberg`. For `gray_scott` and `kuramoto_sivashinsky` the feature size
+comes out of the dynamics, so `domain_mm` is the scale control: stretching the
+domain stretches everything in it. `zan models` marks which is which.
 
 Each run writes a `.config.json` beside its output recording the resolved
 settings and the parameters the solver actually used, so any file can be traced

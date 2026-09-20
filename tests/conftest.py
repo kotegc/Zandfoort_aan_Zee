@@ -4,7 +4,7 @@ Shared fixtures.
 
 Everything here is deliberately tiny. The tests are about configuration,
 sampling, geometry and export, so they use closed-form fields and small
-sections rather than running a solver at print resolution.
+tiles rather than running a solver at print resolution.
 """
 from pathlib import Path
 
@@ -14,9 +14,9 @@ import pytest
 from zandvoort.config import (
     DepthConfig,
     JobConfig,
-    PatternConfig,
+    ModelConfig,
     PrintConfig,
-    SectionConfig,
+    TileConfig,
     WallConfig,
 )
 
@@ -26,30 +26,30 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # small enough that a full build is instant.
 TEST_LAYERS = 10
 TEST_COLUMNS = 60
+TEST_RELIEF_MM = 3.0
 
 # A preset small enough to solve in the time a test should take. The real
 # presets/default.toml is a ten-second solve at print resolution.
 TINY_PRESET = """
-[pattern]
-model            = "swift_hohenberg"
-scale_mm         = 30.0
-unique_extent_mm = 120.0
-solver_n         = 32
-steps            = 5
-seed             = 0
+[model]
+name          = "swift_hohenberg"
+wavelength_mm = 30.0
+domain_mm     = 120.0
+solver_n      = 32
+steps         = 5
+seed          = 0
 
-[pattern.params]
+[model.params]
 r     = 0.35
-gain  = 0.3
 ridge = true
 
-[section]
+[tile]
 width_mm   = 120.0
 height_mm  = 3.0
 resolution = 60
 
 [depth]
-amplitude_mm = 3.0
+relief_mm = 3.0
 
 [wall]
 depth_mm          = 20.0
@@ -71,8 +71,8 @@ def presets_dir(tmp_path) -> Path:
 
 
 @pytest.fixture
-def section() -> SectionConfig:
-    return SectionConfig(
+def tile() -> TileConfig:
+    return TileConfig(
         width_mm=120.0, height_mm=3.0, resolution=TEST_COLUMNS)
 
 
@@ -88,30 +88,30 @@ def printer() -> PrintConfig:
 
 @pytest.fixture
 def depth_cfg() -> DepthConfig:
-    return DepthConfig(amplitude_mm=3.0)
+    return DepthConfig(relief_mm=TEST_RELIEF_MM)
 
 
 @pytest.fixture
-def job(section, wall, printer, depth_cfg) -> JobConfig:
+def job(tile, wall, printer, depth_cfg) -> JobConfig:
     return JobConfig(
-        pattern=PatternConfig(solver_n=32, steps=5),
-        section=section, wall=wall, printer=printer, depth=depth_cfg)
+        model=ModelConfig(domain_mm=120.0, solver_n=32, steps=5),
+        tile=tile, wall=wall, printer=printer, depth=depth_cfg)
 
 
 @pytest.fixture
 def window() -> np.ndarray:
-    """A smooth ripple window, one row per layer, values in [-1, 1]."""
+    """A smooth window, one row per layer, in millimetres of relief."""
     return make_window(TEST_LAYERS, TEST_COLUMNS)
 
 
-def make_window(rows: int, cols: int) -> np.ndarray:
-    """A closed-form stand-in for a sampled window."""
+def make_window(rows: int, cols: int, relief_mm: float = TEST_RELIEF_MM) -> np.ndarray:
+    """A closed-form stand-in for a sampled window, in millimetres."""
     y, x = np.meshgrid(
         np.linspace(0, 2 * np.pi, rows),
         np.linspace(0, 6 * np.pi, cols),
         indexing="ij",
     )
-    return np.sin(x) * np.cos(y)
+    return np.sin(x) * np.cos(y) * relief_mm
 
 
 def striped_field(n: int, L: float, wavelength: float, angle: float = 0.0) -> np.ndarray:

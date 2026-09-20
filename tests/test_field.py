@@ -2,35 +2,42 @@
 """
 The infinite field and the windows cut from it.
 
-These are the tests that matter most for this design: they pin down that scale,
-depth and section are genuinely independent of each other, which is the property
-the whole restructure exists to provide.
+These are the tests that matter most for this design: they pin down that
+wavelength, depth and tile are genuinely independent of each other.
 
 The first group validates the *measurement* against a field of known
-wavelength. Without that, every later assertion about ripple size would be
+wavelength. Without that, every later assertion about feature size would be
 resting on an unverified ruler - which is exactly how the original bug survived.
 """
 import numpy as np
 import pytest
 
 from conftest import measure_wavelength_mm, striped_field
-from zandvoort.field import DEFAULT_SOLVER_WAVELENGTH, depth_map, sample_window
+from zandvoort.field import depth_map, sample_window
 
-# 42 units is exactly 7 wavelengths of 6, so the synthetic test field genuinely
-# joins up at the wrap. 40 (the production default) is 6.67 wavelengths, which
-# leaves a seam - fine for a real solver field, whose content is periodic by
-# construction, but not for a hand-built sinusoid.
-L = 42.0
+# The synthetic field holds exactly 7 periods across its tile. 42 solver units
+# at wavelength 6 is a whole number of periods, so the field genuinely joins up
+# at the wrap; 40 (the production default) is 6.67 periods, which leaves a seam -
+# fine for a real solver field, which is periodic by construction, but not for a
+# hand-built sinusoid.
+PERIODS = 7
+SOLVER_L = 42.0
+SOLVER_WAVELENGTH = 6.0
 N = 128
-# One period of the field in millimetres, at the 30mm ripple size used below.
-PERIOD_MM = L * 30.0 / DEFAULT_SOLVER_WAVELENGTH   # 210mm
+
+# Map that tile onto 210mm and one period comes out at 30mm.
+DOMAIN_MM = 210.0
+WAVELENGTH_MM = DOMAIN_MM / PERIODS
 
 
-def window_of(field, scale_mm=30.0, width_mm=200.0, height_mm=200.0,
+def a_field(n: int = N, angle: float = 0.0) -> np.ndarray:
+    return striped_field(n, SOLVER_L, SOLVER_WAVELENGTH, angle)
+
+
+def window_of(field, domain_mm=DOMAIN_MM, width_mm=200.0, height_mm=200.0,
               ox=0.0, oy=0.0, ncols=256, nrows=256):
     return sample_window(
-        field, L=L, scale_mm=scale_mm,
-        width_mm=width_mm, height_mm=height_mm,
+        field, domain_mm=domain_mm, width_mm=width_mm, height_mm=height_mm,
         offset_x_mm=ox, offset_y_mm=oy, ncols=ncols, nrows=nrows)
 
 
@@ -40,56 +47,49 @@ def window_of(field, scale_mm=30.0, width_mm=200.0, height_mm=200.0,
     (0.0, "horizontal"), (np.pi / 4, "diagonal"), (np.pi / 2, "vertical"),
 ])
 def test_measurement_recovers_a_known_wavelength(angle, name):
-    """
-    A field whose wavelength is exactly 6 solver units, sampled at 30mm per
-    ripple, must measure ~30mm whatever the stripe orientation.
-    """
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH, angle)
-    measured = measure_wavelength_mm(window_of(field), 200.0, 200.0)
-    assert measured == pytest.approx(30.0, rel=0.08), f"{name} stripes"
+    """A 7-period field over a 210mm domain must measure ~30mm at any angle."""
+    measured = measure_wavelength_mm(window_of(a_field(angle=angle)), 200.0, 200.0)
+    assert measured == pytest.approx(WAVELENGTH_MM, rel=0.08), f"{name} stripes"
 
 
 # --- scale is independent of everything else ------------------------------
 
-@pytest.mark.parametrize("scale_mm", [15.0, 30.0, 60.0])
-def test_scale_mm_sets_the_physical_ripple_size(scale_mm):
+@pytest.mark.parametrize("wavelength_mm", [15.0, 30.0, 60.0])
+def test_domain_mm_sets_the_physical_wavelength(wavelength_mm):
     """
-    Measured over a window holding exactly 10 ripples. Sizing the window to the
-    wavelength puts the signal on an exact FFT bin, so this asserts the real
-    value rather than a quantized neighbour.
+    The domain is the only thing the sampler scales by: a field of 7 periods
+    stretched over 7 x W millimetres puts one period at W.
+
+    Measured over a window holding exactly 10 periods, which puts the signal on
+    an exact FFT bin so this asserts the real value rather than a neighbour.
     """
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH)
-    span = 10 * scale_mm
-    win = window_of(field, scale_mm=scale_mm, width_mm=span, height_mm=span)
-    assert measure_wavelength_mm(win, span, span) == pytest.approx(scale_mm, rel=1e-6)
+    span = 10 * wavelength_mm
+    win = window_of(a_field(), domain_mm=PERIODS * wavelength_mm,
+                    width_mm=span, height_mm=span)
+    assert measure_wavelength_mm(win, span, span) == pytest.approx(
+        wavelength_mm, rel=1e-6)
 
 
 @pytest.mark.parametrize("width_mm,height_mm", [
     (120.0, 60.0), (300.0, 150.0), (600.0, 600.0), (150.0, 240.0), (90.0, 420.0),
 ])
-def test_ripple_size_does_not_depend_on_the_section(width_mm, height_mm):
+def test_wavelength_does_not_depend_on_the_tile(width_mm, height_mm):
     """
-    The original bug: ripple size was width_mm / 6.67, so changing the wall
-    silently changed the design. It must now be fixed at scale_mm whatever the
-    section's size or shape.
-
-    Horizontal stripes and widths that are whole multiples of 30mm keep the
-    signal on an exact bin, so any deviation here is real rather than measurement
-    noise.
+    The original bug: feature size was width_mm / 6.67, so changing the wall
+    silently changed the design. It must now be fixed by the domain alone,
+    whatever the tile's size or shape.
     """
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH, angle=0.0)
-    win = window_of(field, width_mm=width_mm, height_mm=height_mm)
-    assert measure_wavelength_mm(win, width_mm, height_mm) == pytest.approx(30.0, rel=1e-6)
+    win = window_of(a_field(angle=0.0), width_mm=width_mm, height_mm=height_mm)
+    assert measure_wavelength_mm(win, width_mm, height_mm) == pytest.approx(
+        WAVELENGTH_MM, rel=1e-6)
 
 
-def test_a_non_square_section_does_not_distort_the_pattern():
+def test_a_non_square_tile_does_not_distort_the_pattern():
     """
     The other half of the original bug: a square field stretched onto a
-    non-square wall squashed the ripples by the aspect ratio. Sampling a
-    circularly symmetric pattern must now give the same wavelength whichever way
-    the section is elongated.
+    non-square wall squashed the pattern by the aspect ratio.
     """
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH, angle=np.pi / 4)
+    field = a_field(angle=np.pi / 4)
     wide = measure_wavelength_mm(window_of(field, width_mm=300.0, height_mm=100.0),
                                  300.0, 100.0)
     tall = measure_wavelength_mm(window_of(field, width_mm=100.0, height_mm=300.0),
@@ -98,73 +98,95 @@ def test_a_non_square_section_does_not_distort_the_pattern():
 
 
 def test_sample_spacing_is_equal_on_both_axes():
-    """Isotropy is structural: both axes use the same mm-to-units factor."""
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH, angle=np.pi / 4)
-    # A square section sampled squarely must be symmetric under transposition
-    # for a 45-degree stripe field.
-    win = window_of(field, width_mm=120.0, height_mm=120.0, ncols=128, nrows=128)
+    """Isotropy is structural: both axes divide by the same domain_mm."""
+    # A square window of a 45-degree stripe field must be symmetric under
+    # transposition.
+    win = window_of(a_field(angle=np.pi / 4), width_mm=120.0, height_mm=120.0,
+                    ncols=128, nrows=128)
     assert np.allclose(win, win.T, atol=1e-9)
 
 
 # --- the field is infinite ------------------------------------------------
 
 def test_offset_moves_the_window():
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH)
-    a = window_of(field, ncols=64, nrows=64)
-    b = window_of(field, ox=7.5, ncols=64, nrows=64)
+    a = window_of(a_field(), ncols=64, nrows=64)
+    b = window_of(a_field(), ox=7.5, ncols=64, nrows=64)
     assert np.abs(a - b).mean() > 1e-3
 
 
-def test_offset_by_one_period_wraps_seamlessly():
-    """
-    Sliding by exactly one period must land on precisely the same pattern.
-    This is what lets sections larger than the solved domain tile without a seam.
-    """
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH)
-    a = window_of(field, ncols=64, nrows=64)
-    b = window_of(field, ox=PERIOD_MM, oy=PERIOD_MM, ncols=64, nrows=64)
+def test_offset_by_one_domain_wraps_seamlessly():
+    """Sliding by exactly one domain must land on precisely the same pattern."""
+    a = window_of(a_field(), ncols=64, nrows=64)
+    b = window_of(a_field(), ox=DOMAIN_MM, oy=DOMAIN_MM, ncols=64, nrows=64)
     assert np.abs(a - b).max() < 1e-12
 
 
 def test_negative_offset_wraps_too():
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH)
-    a = window_of(field, ncols=64, nrows=64)
-    b = window_of(field, ox=-PERIOD_MM, ncols=64, nrows=64)
+    a = window_of(a_field(), ncols=64, nrows=64)
+    b = window_of(a_field(), ox=-DOMAIN_MM, ncols=64, nrows=64)
     assert np.abs(a - b).max() < 1e-12
 
 
-def test_a_section_larger_than_the_domain_repeats():
+def test_a_window_larger_than_the_domain_repeats():
     """
-    Not a defect - the solver domain is finite, so a big section tiles.
+    Not a sampler defect - the domain is finite, so a big window tiles. This is
+    why `JobConfig.validate` rejects a tile wider than domain_mm.
 
-    Sampling includes the endpoint, so 129 columns across two periods put
-    column 64 exactly one period from column 0. Using 128 would space the
-    samples over 127 intervals and compare points that are not a period apart.
+    Sampling includes the endpoint, so 129 columns across two domains put
+    column 64 exactly one domain from column 0.
     """
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH, angle=np.pi / 3)
-    win = window_of(field, width_mm=2 * PERIOD_MM, height_mm=PERIOD_MM,
-                    ncols=129, nrows=65)
+    win = window_of(a_field(angle=np.pi / 3), width_mm=2 * DOMAIN_MM,
+                    height_mm=DOMAIN_MM, ncols=129, nrows=65)
     assert np.abs(win[:, :65] - win[:, 64:]).max() < 1e-9
 
 
-# --- depth is independent of the section ----------------------------------
+# --- depth is independent of the window -----------------------------------
 
-def test_depth_map_is_computed_over_the_whole_field():
-    raw = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH) * 4.0
-    d = depth_map(raw)
-    assert d.min() == pytest.approx(-1.0, abs=0.05)
-    assert d.max() == pytest.approx(1.0, abs=0.05)
+@pytest.mark.parametrize("relief_mm", [1.0, 3.0, 12.5])
+def test_depth_map_reaches_exactly_the_requested_relief(relief_mm):
+    """The field's own range is mapped onto +/- relief_mm, whatever it was."""
+    for scale in (0.01, 1.0, 400.0):
+        d = depth_map(a_field() * scale, relief_mm)
+        assert d.min() == pytest.approx(-relief_mm, abs=1e-12)
+        assert d.max() == pytest.approx(relief_mm, abs=1e-12)
+
+
+def test_depth_map_does_not_clip():
+    """
+    Regression guard. Percentile normalization used to clamp at the 5th and
+    95th percentiles, flattening 10% of every field onto the rails so that
+    every crest and trough printed as a plateau.
+    """
+    d = depth_map(a_field(angle=np.pi / 5), 3.0)
+    on_a_rail = np.mean(np.abs(np.abs(d) - 3.0) < 1e-9)
+    assert on_a_rail < 0.001, f"{on_a_rail:.1%} of the field is flat"
+
+
+def test_depth_map_is_linear_in_the_relief():
+    raw = a_field(angle=np.pi / 5)
+    assert depth_map(raw, 5.0) == pytest.approx(depth_map(raw, 3.0) * 5.0 / 3.0)
+
+
+def test_an_offset_field_maps_to_the_same_relief():
+    """Only the range matters, not where it sits - Gray-Scott's V is all
+    positive while Swift-Hohenberg straddles zero."""
+    raw = a_field()
+    assert depth_map(raw + 100.0, 3.0) == pytest.approx(depth_map(raw, 3.0))
+
+
+def test_a_flat_field_maps_to_the_midpoint():
+    d = depth_map(np.full((8, 8), 7.0), 3.0)
+    assert np.all(d == 0.0)
 
 
 def test_a_point_keeps_its_depth_when_the_window_moves():
     """
     The reason depth is mapped before cutting rather than after. Two windows
     that overlap must agree about the overlapping region - percentile-normalizing
-    each crop separately would make the same ripple a different depth depending
+    each crop separately would make the same feature a different depth depending
     on what else was in frame.
     """
-    raw = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH, angle=np.pi / 5)
-    d = depth_map(raw)
+    d = depth_map(a_field(angle=np.pi / 5), 3.0)
     # Window B starts 30mm right of A; A's samples from 30mm on are B's from 0.
     a = window_of(d, width_mm=120.0, height_mm=60.0, ncols=5, nrows=3, ox=0.0)
     b = window_of(d, width_mm=120.0, height_mm=60.0, ncols=5, nrows=3, ox=30.0)
@@ -173,37 +195,33 @@ def test_a_point_keeps_its_depth_when_the_window_moves():
 
 # --- solver resolution is a cost knob, not a design knob -------------------
 
-def test_solver_resolution_does_not_change_the_ripple_size():
-    coarse = striped_field(64, L, DEFAULT_SOLVER_WAVELENGTH)
-    fine = striped_field(256, L, DEFAULT_SOLVER_WAVELENGTH)
-    mc = measure_wavelength_mm(window_of(coarse), 200.0, 200.0)
-    mf = measure_wavelength_mm(window_of(fine), 200.0, 200.0)
+def test_solver_resolution_does_not_change_the_wavelength():
+    mc = measure_wavelength_mm(window_of(a_field(64)), 200.0, 200.0)
+    mf = measure_wavelength_mm(window_of(a_field(256)), 200.0, 200.0)
     assert mc == pytest.approx(mf, rel=0.02)
 
 
 # --- guard rails ----------------------------------------------------------
 
 def test_window_shape_is_what_was_asked_for():
-    field = striped_field(N, L, DEFAULT_SOLVER_WAVELENGTH)
-    assert window_of(field, ncols=37, nrows=11).shape == (11, 37)
+    assert window_of(a_field(), ncols=37, nrows=11).shape == (11, 37)
 
 
 @pytest.mark.parametrize("kwargs,match", [
-    (dict(L=0.0), "L must be positive"),
-    (dict(scale_mm=0.0), "scale_mm must be positive"),
+    (dict(domain_mm=0.0), "domain_mm must be positive"),
+    (dict(domain_mm=-5.0), "domain_mm must be positive"),
     (dict(ncols=1), "at least 2x2"),
     (dict(nrows=1), "at least 2x2"),
 ])
 def test_nonsense_inputs_are_rejected(kwargs, match):
-    field = striped_field(32, L, DEFAULT_SOLVER_WAVELENGTH)
-    base = dict(L=L, scale_mm=30.0, width_mm=100.0, height_mm=100.0,
+    base = dict(domain_mm=DOMAIN_MM, width_mm=100.0, height_mm=100.0,
                 ncols=16, nrows=16)
     base.update(kwargs)
     with pytest.raises(ValueError, match=match):
-        sample_window(field, **base)
+        sample_window(a_field(32), **base)
 
 
 def test_a_1d_field_is_rejected():
     with pytest.raises(ValueError, match="2D"):
-        sample_window(np.zeros(10), L=L, scale_mm=30.0, width_mm=10.0,
+        sample_window(np.zeros(10), domain_mm=DOMAIN_MM, width_mm=10.0,
                       height_mm=10.0, ncols=4, nrows=4)

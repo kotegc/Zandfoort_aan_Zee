@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .config import DepthConfig, PrintConfig, SectionConfig, WallConfig, layer_count
+from .config import PrintConfig, TileConfig, WallConfig, layer_count
 
 
 @dataclass(frozen=True)
@@ -26,13 +26,10 @@ class Layer:
 
 
 def hermite_fillet(p0, t0, p1, t1, n: int = 20) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Cubic Hermite curve from p0 to p1 with tangent directions t0 and t1.
-
-    Tangents are normalized and then scaled by the chord length, which keeps the
-    curve's fullness proportional to the corner it is rounding rather than
-    depending on how the caller happened to scale its direction vectors.
-    """
+    """Cubic Hermite curve from p0 to p1 with tangent directions t0 and t1."""
+    # Tangents are normalized and then scaled by the chord length, so the
+    # curve's fullness follows the corner it is rounding rather than how the
+    # caller happened to scale its direction vectors.
     p0 = np.array(p0)
     p1 = np.array(p1)
     t0 = np.array(t0, dtype=float)
@@ -62,12 +59,10 @@ def hermite_fillet(p0, t0, p1, t1, n: int = 20) -> tuple[np.ndarray, np.ndarray]
 def build_layer_loop(x_mm: np.ndarray, y_front: np.ndarray, y_back: float,
                      fillet_length: float = 3.0,
                      fillet_pts: int = 20) -> tuple[np.ndarray, np.ndarray]:
-    """
-    One closed loop: patterned front, flat back, four rounded corners.
-
-    The loop is walked front-left to front-right, up the right side, across the
-    back right-to-left, down the left side, and closed back onto its start.
-    """
+    """One closed loop: patterned front, flat back, four rounded corners."""
+    # Walked front-left to front-right, up the right side, across the back
+    # right-to-left, down the left side, and closed back onto its start. The
+    # closing point is appended here, so the exporter must not add another.
     n = len(x_mm)
     if n < 4:
         raise ValueError(f"need at least 4 columns to build a loop, got {n}")
@@ -139,45 +134,42 @@ def build_layer_loop(x_mm: np.ndarray, y_front: np.ndarray, y_back: float,
     return np.array(x_loop), np.array(y_loop)
 
 
-def build_layers(window: np.ndarray, section: SectionConfig, wall: WallConfig,
-                 printer: PrintConfig, depth: DepthConfig,
-                 fillet_pts: int = 20) -> list[Layer]:
-    """
-    A sampled window -> stack of printable loops, bottom to top.
-
-    `window` has already been cut out of the infinite field by
-    `field.sample_window`: one row per printed layer, values in [-1, 1]. Scale,
-    position and the depth map were all applied there, so the only job left here
-    is turning a height profile into closed toolpaths.
-
-    Z starts at one layer height, not zero: the first pass is laid down with the
-    nozzle one layer above the bed, so `layers[0].z == printer.layer_height`.
-    This is the single place that decision is made — the exporter reads
-    `Layer.z` rather than recomputing it, so the preview and the G-code cannot
-    disagree about where a layer sits.
-    """
+def build_layers(window: np.ndarray, tile: TileConfig, wall: WallConfig,
+                 printer: PrintConfig, fillet_pts: int = 20) -> list[Layer]:
+    """A sampled window -> stack of printable loops, bottom to top."""
+    # `window` is already relief in millimetres: field.depth_map mapped the
+    # field's range onto the requested depth before it was cut.
+    # Z starts at one layer height, not zero: the first pass is laid with the
+    # nozzle one layer above the bed. This is the single place that decision is
+    # made - the exporter reads Layer.z rather than recomputing it, so the
+    # preview and the G-code cannot disagree about where a layer sits.
     window = np.asarray(window, dtype=float)
     if window.ndim != 2:
         raise ValueError(f"window must be 2D, got shape {window.shape}")
+    if not np.isfinite(window).all():
+        raise ValueError(
+            "window contains non-finite values - the solver diverged, and these "
+            "would reach the G-code as literal 'nan' coordinates"
+        )
 
-    n_layers = layer_count(section.height_mm, printer.layer_height)
+    n_layers = layer_count(tile.height_mm, printer.layer_height)
     if n_layers < 1:
         raise ValueError(
-            f"section height {section.height_mm}mm is less than one "
+            f"tile height {tile.height_mm}mm is less than one "
             f"{printer.layer_height}mm layer"
         )
     if window.shape[0] != n_layers:
         raise ValueError(
-            f"window has {window.shape[0]} rows but the section needs "
+            f"window has {window.shape[0]} rows but the tile needs "
             f"{n_layers} layers — sample it with nrows=n_layers"
         )
 
-    x_mm = np.linspace(0.0, section.width_mm, window.shape[1])
+    x_mm = np.linspace(0.0, tile.width_mm, window.shape[1])
     y_back = wall.y_back_mm
 
     layers = []
     for i in range(n_layers):
-        y_front = wall.y_front_center_mm + window[i, :] * depth.amplitude_mm
+        y_front = wall.y_front_center_mm + window[i, :]
         x_loop, y_loop = build_layer_loop(
             x_mm, y_front, y_back,
             fillet_length=wall.fillet_length_mm,

@@ -30,8 +30,8 @@ def _speeds(block: str) -> set[int]:
 
 
 @pytest.fixture
-def layers(window, section, wall, printer, depth_cfg):
-    return build_layers(window, section, wall, printer, depth_cfg)
+def layers(window, tile, wall, printer):
+    return build_layers(window, tile, wall, printer)
 
 
 @pytest.fixture
@@ -42,18 +42,38 @@ def text(layers, printer):
 # --- extrusion maths ------------------------------------------------------
 
 def test_extrusion_length_matches_volume_over_cross_section():
+    """
+    The bead is a rectangle with semicircular ends, not a rectangular prism -
+    the corners the nozzle cannot fill are worth h^2(1 - pi/4). This is the
+    model every slicer uses.
+    """
     dist, nozzle, lh, filament = 10.0, 0.8, 0.3, 1.75
-    bead_volume = dist * nozzle * lh                       # 2.4 mm^3
-    filament_area = math.pi * (filament / 2) ** 2          # 2.405 mm^2
+    cross_section = nozzle * lh - lh**2 * (1 - math.pi / 4)   # 0.2207 mm^2
+    filament_area = math.pi * (filament / 2) ** 2             # 2.405 mm^2
     assert extrusion_length(dist, nozzle, lh, filament) == pytest.approx(
-        bead_volume / filament_area
+        dist * cross_section / filament_area
     )
+
+
+def test_a_square_bead_model_would_over_feed():
+    """Guards the fix: the old rectangular model was ~8.8% heavy, which in vase
+    mode has no infill to absorb it."""
+    square = 10.0 * 0.8 * 0.3 / (math.pi * (1.75 / 2) ** 2)
+    assert extrusion_length(10.0, 0.8, 0.3, 1.75) == pytest.approx(
+        square / 1.0875, rel=1e-3)
 
 
 def test_extrusion_is_linear_in_distance():
     a = extrusion_length(1.0, 0.8, 0.3, 1.75)
     b = extrusion_length(7.0, 0.8, 0.3, 1.75)
     assert b == pytest.approx(7.0 * a)
+
+
+@pytest.mark.parametrize("multiplier", [0.5, 1.0, 2.0])
+def test_extrusion_multiplier_scales_the_feed(multiplier):
+    base = extrusion_length(10.0, 0.8, 0.3, 1.75)
+    assert extrusion_length(10.0, 0.8, 0.3, 1.75, multiplier) == pytest.approx(
+        base * multiplier)
 
 
 def test_thicker_filament_needs_less_length_for_the_same_bead():
@@ -85,10 +105,28 @@ def test_header_carries_the_configured_temperatures(text, printer):
 
 
 def test_footer_shuts_everything_down(text):
-    tail = text.splitlines()[-6:]
+    tail = text.splitlines()[-7:]
     joined = "\n".join(tail)
-    for code in ("M104 S0", "M140 S0", "M84"):
+    for code in ("M104 S0", "M140 S0", "M107", "M84"):
         assert code in joined, f"{code} missing from footer"
+
+
+def test_fan_is_commanded_explicitly(layers, printer):
+    """Silence means the part inherits whatever the previous job left running."""
+    from dataclasses import replace
+    text = generate_gcode(layers, replace(printer, fan_speed=170))
+    assert "M106 S170" in text
+
+
+def test_the_header_does_not_claim_a_model_it_may_not_be(text):
+    """It used to say "Swift-Hohenberg" on every file, including gray_scott's."""
+    assert "Swift-Hohenberg" not in text
+
+
+def test_park_position_comes_from_the_config(layers, printer):
+    from dataclasses import replace
+    text = generate_gcode(layers, replace(printer, park_x=10.0, park_y=20.0))
+    assert f"G1 X10 Y20 F{printer.travel_speed}" in text
 
 
 def test_head_is_raised_clear_of_the_finished_part(text, layers):
