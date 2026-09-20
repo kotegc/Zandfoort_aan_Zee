@@ -1,7 +1,7 @@
 # grasshopper_prototyping/components/kuramoto_sivashinsky.py
 import ghhops_server as hs
 
-from solvers.kuramoto_sivashinsky.solver import solve_kuramoto_sivashinsky
+from zandvoort.solvers.kuramoto_sivashinsky.solver import solve_kuramoto_sivashinsky
 
 
 def register_kuramoto(hops: hs.Hops) -> None:

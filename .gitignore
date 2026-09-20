@@ -5,8 +5,15 @@ __pycache__/
 .ipynb_checkpoints/
 *.egg-info/
 
-# Generated toolpath output (regenerated, not source)
+# Generated toolpath output (regenerated, not source). The whole directory,
+# not just *.gcode: a run also drops its config sidecar and preview beside it.
+output/
 *.gcode
+
+# Build artefacts from the editable install
+build/
+dist/
+.pytest_cache/
 
 # Windows junk
 Thumbs.db

@@ -1,31 +1,62 @@
 [build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
 name = "zandvoort-aan-zee"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pattern-formation models inspired by sand ripples at Zandvoort aan Zee, exported to G-code for 3D-printed tiles."
 requires-python = ">=3.11"
+# Ranges, not exact pins: this gets installed into environments that already
+# have their own numpy, and an exact pin would force a downgrade or simply fail
+# to resolve alongside anything with a different pin. Floors are conservative -
+# the oldest release whose API this code relies on - rather than tested minimums.
+# For a byte-identical dev environment, lock separately (see README).
+#
+# Only numpy: nothing in src/zandvoort imports anything else. scipy and pillow
+# are used exclusively by the Grasshopper sand-analysis component, so they live
+# in that extra rather than being carried by every install.
 dependencies = [
-    "numpy==2.4.6",
-    "scipy==1.17.1",
-    "pillow==12.2.0",
+    "numpy>=2.0",
 ]
+
+[project.scripts]
+zan = "zandvoort.cli:main"
 
 [project.optional-dependencies]
-notebook = [
-    "matplotlib==3.10.9",
-    "plotly==6.8.0",
-    "jupyterlab==4.5.8",
-    "kaleido",
+# Plotting, kept out of the core so that generating G-code never requires a
+# graphics stack. zandvoort.visualize is the only module that needs these, and
+# it imports them lazily.
+viz = [
+    "matplotlib>=3.8",
+    "plotly>=5.18",
+    "kaleido",          # static image export; .html previews need no extra
 ]
+notebook = [
+    "zandvoort-aan-zee[viz]",
+    "jupyterlab>=4.0",
+]
+# The Hops server in grasshopper_prototyping/ - a separate app that imports
+# zandvoort.solvers, not part of the installed package. scipy and pillow are
+# here rather than in the core because only components/sand_analysis.py uses
+# them, for reading a photo and smoothing it before the FFT.
 grasshopper = [
-    "flask==3.1.3",
-    "ghhops_server==1.5.5",
-    "rhino3dm==8.17.0",
-    "scikit-image==0.26.0",
+    "flask>=3.0",
+    "ghhops_server>=1.5",
+    "rhino3dm>=8.0",
+    "scikit-image>=0.22",
+    "scipy>=1.11",
+    "pillow>=10.0",
+]
+dev = [
+    "pytest>=8.0",
 ]
 
-[tool.setuptools.packages.find]
-include = ["solvers*", "utils*", "grasshopper_prototyping*"]
+# Which directory holds the importable package. Spelled out because hatchling's
+# autodetection looks for a directory matching the *project* name
+# (src/zandvoort_aan_zee), and the package is called plain `zandvoort`.
+[tool.hatch.build.targets.wheel]
+packages = ["src/zandvoort"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

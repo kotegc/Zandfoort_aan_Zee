@@ -3,7 +3,7 @@ import json
 
 import ghhops_server as hs
 
-from solvers.gray_scott.solver import solve_gray_scott
+from zandvoort.solvers.gray_scott.solver import solve_gray_scott
 
 
 def register_gray_scott(hops: hs.Hops) -> None:
@@ -39,7 +39,11 @@ def register_gray_scott(hops: hs.Hops) -> None:
             N=int(N), steps=int(steps), dt=float(dt),
             Du=float(Du), Dv=float(Dv), F=float(F), K=float(K),
             seed=int(seed), noise=float(noise),
-            bc_mode=int(bc), clamp=bool(clamp)
+            # Grasshopper has no enum input type, so the component keeps an
+            # integer toggle (and existing .gh files keep working); the solver's
+            # own API takes the readable "wrap"/"reflect" form.
+            bc_mode="wrap" if int(bc) == 0 else "reflect",
+            clamp=bool(clamp)
         )
 
         info = json.dumps({"ran": True, **solver_info})
